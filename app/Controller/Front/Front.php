@@ -42,6 +42,7 @@ class Front {
 			'suggest'           => array(
 				'need_title'    => __( 'Please give your idea a title (at least 3 characters).', 'niroroadmap' ),
 				'need_identity' => __( 'Please enter your name and email.', 'niroroadmap' ),
+				'need_product'  => __( 'Please choose a product.', 'niroroadmap' ),
 				'sending'       => __( 'Sending…', 'niroroadmap' ),
 				'send'          => __( 'Send idea', 'niroroadmap' ),
 				'failed'        => __( 'Your idea could not be sent. Please try again.', 'niroroadmap' ),

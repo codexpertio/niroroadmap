@@ -138,6 +138,10 @@ class Submission {
 		}
 
 		$product = absint( $input['product'] ?? 0 );
+		if ( ! $product && self::products() ) {
+			return new \WP_Error( 'submission_product_required', __( 'Please choose a product.', 'niroroadmap' ), array( 'status' => 400 ) );
+		}
+
 		if ( $product && ! term_exists( $product, 'niroroadmap_product' ) ) {
 			return new \WP_Error( 'submission_product', __( 'Please choose a valid product.', 'niroroadmap' ), array( 'status' => 400 ) );
 		}

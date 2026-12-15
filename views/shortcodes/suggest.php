@@ -48,8 +48,8 @@ $who_needed  = 'required' === $identity;
 
 			<?php if ( $products ) : ?>
 				<div class="nr-field" id="nr-suggest-product-field">
-					<label for="nr-suggest-product"><?php esc_html_e( 'Product', 'niroroadmap' ); ?></label>
-					<select name="product" id="nr-suggest-product">
+					<label for="nr-suggest-product"><?php esc_html_e( 'Product', 'niroroadmap' ); ?> <span class="nr-required" aria-hidden="true">*</span></label>
+					<select name="product" id="nr-suggest-product" required>
 						<option value=""><?php esc_html_e( '— Choose —', 'niroroadmap' ); ?></option>
 						<?php foreach ( $products as $product_id => $product_name ) : ?>
 							<option value="<?php echo esc_attr( $product_id ); ?>"><?php echo esc_html( $product_name ); ?></option>
