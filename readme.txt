@@ -2,9 +2,9 @@
 Contributors: nirosuite
 Tags: roadmap, kanban, feedback, voting, feature requests
 Requires at least: 6.0
-Tested up to: 7.1
+Tested up to: 7.2
 Requires PHP: 7.4
-Stable tag: 1.3.0
+Stable tag: 1.3.1
 License: GPLv2 or later
 License URI: https://www.gnu.org/licenses/gpl-2.0.html
 
@@ -349,6 +349,15 @@ By default, nothing but a few internal options is removed: your roadmap items (w
 
 == Changelog ==
 
+= 1.3.1 - 2026-12-15 =
+Product is required again when suggesting an idea, with a clear message.
+
+**Fixes**
+* Fixed: when you have products, a suggested idea must name one. The Product field is marked required, and sending without one shows "Please choose a product." instead of filing the idea with no product. A board limited to one product still files ideas under it automatically, and a site with no products takes ideas without one.
+
+**Compatibility**
+* Tested with WordPress 7.2.
+
 = 1.3.0 - 2026-11-18 =
 Works on PHP 7.4 again, plays nicely with WooCommerce and other shop plugins, and fixes votes, comments and ideas on cached pages.
 
@@ -471,6 +480,9 @@ A big release: three ways to view the roadmap, a settings page, comments, visito
 * Initial release with Kanban board, task voting, shortcode support, REST API integration, and customizable taxonomy columns.
 
 == Upgrade Notice ==
+
+= 1.3.1 =
+Ideas suggested from the board must name a product again when you have products, with a clear message if one is missing.
 
 = 1.3.0 =
 Status, product and tag pages move to /roadmap-status/, /roadmap-product/ and /roadmap-tag/ so they no longer clash with WooCommerce. Old addresses redirect, and links in your menus, posts and widgets are updated automatically after the update. Clear your page cache or CDN afterwards. Now also runs on PHP 7.4.
