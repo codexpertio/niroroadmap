@@ -71,10 +71,10 @@ vote, comment and suggest ideas; editors drag cards on the public board. Publish
 
 | Item | Value |
 |---|---|
-| Version | 1.3.0 — plugin header `Version`, `NIROROADMAP_VERSION` and readme.txt `Stable tag` must agree (the release workflow checks header and Stable tag against the tag; nothing checks the constant) |
+| Version | 1.3.1 — plugin header `Version`, `NIROROADMAP_VERSION` and readme.txt `Stable tag` must agree (the release workflow checks header and Stable tag against the tag; nothing checks the constant) |
 | PHP namespace | `NiroRoadmap\` → `app/` (PSR-4, Proper_Case files: `app/Model/Status_Log.php` = `NiroRoadmap\Model\Status_Log`) |
 | Autoload files | `app/Helper/functions.php`, `app/Config/autoload.php` (Composer `files`) |
-| Requires | PHP 7.4 (runs on 7.4 through 8.5), WP 6.0, tested up to 7.1 |
+| Requires | PHP 7.4 (runs on 7.4 through 8.5), WP 6.0, tested up to 7.2 |
 | Text domain | `niroroadmap` (no `load_plugin_textdomain()` call) |
 | REST namespace | `niroroadmap/v1` (`Traits\Rest::$namespace`) |
 | Prefixes | `niroroadmap_` options/hooks/meta, `NIROROADMAP_` constants, `niroroadmap-` script handles, `nr-` CSS classes and DOM ids, `data-nr-*` JS hooks |
