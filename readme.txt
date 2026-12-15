@@ -260,7 +260,7 @@ Yes. Turn on **Settings → Submissions → Only logged-in users can suggest ide
 
 = Can visitors choose a product for their idea? =
 
-Yes, when you have products, the dialog shows a **Product** field. On a board limited to one product, the idea is filed under that product automatically.
+Yes, and they must: when you have products, the dialog shows a required **Product** field, and an idea sent without one is refused with "Please choose a product." On a board limited to one product, the idea is filed under that product automatically. A site with no products takes ideas without one.
 
 = What limits are there on comments and ideas? =
 
