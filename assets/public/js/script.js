@@ -641,6 +641,13 @@ jQuery(
 						return;
 					}
 
+					const sProduct = $( "#nr-suggest-product" );
+					if (sProduct.length && ! sProduct.prop( "disabled" ) && ! sProduct.val()) {
+						sError.text( S.need_product );
+						sProduct.trigger( "focus" );
+						return;
+					}
+
 					const who = $( "#nr-suggest-name, #nr-suggest-email" ).filter( function () { return $( this ).data( "required" ) === 1; } );
 					if (who.length && who.filter( function () { return ! $.trim( this.value ); } ).length) {
 						sError.text( S.need_identity );
