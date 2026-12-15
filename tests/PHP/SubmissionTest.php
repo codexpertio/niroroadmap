@@ -91,6 +91,7 @@ class SubmissionTest extends TestCase {
 			$input + array(
 				'title'       => 'Dark mode ' . wp_generate_password( 6, false ),
 				'description' => 'It would be easier on the eyes.',
+				'product'     => (int) key( Submission::products() ),
 			)
 		);
 
@@ -445,5 +446,27 @@ class SubmissionTest extends TestCase {
 		$this->assertSame( 14, $chosen->get_param( 'product' ) );
 
 		$this->assertInstanceOf( WP_Error::class, $this->submit_request( 'abc' )->has_valid_params(), 'A product that is not a number is still refused.' );
+	}
+
+	public function test_an_idea_without_a_product_is_refused_while_products_exist() {
+		$this->term( 'niroroadmap_product', 'Widgets' );
+
+		$error = $this->submit( array( 'product' => '' ) );
+
+		$this->assertSame( 'submission_product_required', $error->get_error_code() );
+		$this->assertSame( 'Please choose a product.', $error->get_error_message() );
+		$this->assertSame( 400, $error->get_error_data()['status'] );
+	}
+
+	public function test_a_site_without_products_still_takes_ideas() {
+		$none = static function ( $terms, $taxonomies ) {
+			return in_array( 'niroroadmap_product', (array) $taxonomies, true ) ? array() : $terms;
+		};
+		add_filter( 'get_terms', $none, 10, 2 );
+
+		$result = $this->submit( array( 'product' => '' ) );
+
+		remove_filter( 'get_terms', $none, 10 );
+		$this->assertIsArray( $result );
 	}
 }
