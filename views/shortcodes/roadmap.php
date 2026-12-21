@@ -5,6 +5,7 @@ if ( ! defined( 'ABSPATH' ) ) {
 
 $show_downvote    = $args['show_downvote'] ?? true;
 $comments_enabled = $args['comments_enabled'] ?? false;
+$notify_enabled   = $args['notify_enabled'] ?? false;
 $submissions_enabled = $args['submissions_enabled'] ?? false;
 $submission_product  = $args['submission_product'] ?? 0;
 $toolbar             = $args['toolbar'] ?? array();
@@ -85,6 +86,37 @@ foreach ( $views['render'] as $view ) {
 				<h3 id="nr-modal-history-title"><?php esc_html_e( 'Status timeline', 'niroroadmap' ); ?></h3>
 				<ol id="nr-modal-history-list"></ol>
 			</section>
+
+			<?php if ( $notify_enabled ) : ?>
+				<section class="nr-subscribe" id="nr-subscribe" aria-labelledby="nr-subscribe-title">
+					<h3 id="nr-subscribe-title"><?php esc_html_e( 'Get updates', 'niroroadmap' ); ?></h3>
+					<p class="nr-subscribe-offer" id="nr-subscribe-offer" hidden><?php esc_html_e( 'Want an update when this ships?', 'niroroadmap' ); ?></p>
+					<p class="nr-subscribe-intro"><?php esc_html_e( 'We’ll email you when this item’s status changes.', 'niroroadmap' ); ?></p>
+
+					<?php // Logged-in visitors get a one-click toggle; guests confirm their address by email. ?>
+					<button type="button" class="nr-subscribe-toggle" id="nr-subscribe-toggle" aria-pressed="false" hidden><?php esc_html_e( 'Notify me', 'niroroadmap' ); ?></button>
+
+					<form class="nr-subscribe-form" id="nr-subscribe-form" novalidate hidden>
+						<div class="nr-field">
+							<label for="nr-subscribe-email"><?php esc_html_e( 'Email', 'niroroadmap' ); ?> <span class="nr-required" aria-hidden="true">*</span></label>
+							<input type="email" name="email" id="nr-subscribe-email" autocomplete="email" maxlength="100" required>
+						</div>
+						<label class="nr-subscribe-consent" for="nr-subscribe-consent">
+							<input type="checkbox" name="consent" id="nr-subscribe-consent" value="1" required>
+							<?php esc_html_e( 'Email me about this item. I can unsubscribe at any time.', 'niroroadmap' ); ?>
+						</label>
+
+						<?php // Spam trap: hidden from people, tempting to bots. ?>
+						<div class="nr-hp" aria-hidden="true">
+							<label for="nr-subscribe-website"><?php esc_html_e( 'Website', 'niroroadmap' ); ?></label>
+							<input type="text" name="website" id="nr-subscribe-website" tabindex="-1" autocomplete="off">
+						</div>
+
+						<button type="submit" class="nr-subscribe-submit" id="nr-subscribe-submit"><?php esc_html_e( 'Notify me', 'niroroadmap' ); ?></button>
+					</form>
+					<p class="nr-subscribe-message" id="nr-subscribe-message" role="status" aria-live="polite"></p>
+				</section>
+			<?php endif; ?>
 
 			<?php if ( $comments_enabled ) : ?>
 				<section class="nr-comments" id="nr-comments" aria-labelledby="nr-comments-title" hidden>

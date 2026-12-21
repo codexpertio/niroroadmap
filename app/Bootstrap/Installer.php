@@ -6,6 +6,7 @@ defined( 'ABSPATH' ) || exit;
 use NiroRoadmap\Helper\Settings;
 use NiroRoadmap\Model\Database;
 use NiroRoadmap\Model\Status_Log;
+use NiroRoadmap\Model\Subscriber;
 use NiroRoadmap\Model\Vote;
 
 class Installer {
@@ -45,6 +46,7 @@ class Installer {
 	public static function maybe_upgrade() {
 		Vote::maybe_create_table();
 		Status_Log::maybe_create_table();
+		Subscriber::maybe_create_table();
 	}
 
 	/**

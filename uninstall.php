@@ -7,6 +7,8 @@ foreach ( $deletable_options as $option ) {
     delete_option( $option );
 }
 wp_clear_scheduled_hook( 'niroroadmap_migrate_links' );
+wp_unschedule_hook( 'niroroadmap_notify_status' );
+wp_unschedule_hook( 'niroroadmap_notify_comment' );
 
 // Roadmap data is kept unless the site owner turned on "Delete all data" in Settings -> Advanced.
 $settings = get_option( 'niroroadmap_settings' );
@@ -61,5 +63,9 @@ delete_option( 'niroroadmap_schema_version' );
 // And the status history.
 $wpdb->query( "DROP TABLE IF EXISTS {$wpdb->prefix}niroroadmap_status_log" ); // phpcs:ignore WordPress.DB.DirectDatabaseQuery.DirectQuery, WordPress.DB.DirectDatabaseQuery.SchemaChange, WordPress.DB.PreparedSQL.InterpolatedNotPrepared -- Our own table, on uninstall.
 delete_option( 'niroroadmap_status_log_schema' );
+
+// And the subscribers (email addresses).
+$wpdb->query( "DROP TABLE IF EXISTS {$wpdb->prefix}niroroadmap_subscribers" ); // phpcs:ignore WordPress.DB.DirectDatabaseQuery.DirectQuery, WordPress.DB.DirectDatabaseQuery.SchemaChange, WordPress.DB.PreparedSQL.InterpolatedNotPrepared -- Our own table, on uninstall.
+delete_option( 'niroroadmap_subscribers_schema' );
 
 delete_option( 'niroroadmap_settings' );

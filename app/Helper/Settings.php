@@ -26,6 +26,7 @@ class Settings {
 			'voting'     => __( 'Voting', 'niroroadmap' ),
 			'comments'   => __( 'Comments', 'niroroadmap' ),
 			'submissions' => __( 'Submissions', 'niroroadmap' ),
+			'notifications' => __( 'Notifications', 'niroroadmap' ),
 			'toolbar'    => __( 'Toolbar', 'niroroadmap' ),
 			'views'      => __( 'Views', 'niroroadmap' ),
 			'appearance' => __( 'Appearance', 'niroroadmap' ),
@@ -36,9 +37,9 @@ class Settings {
 	/**
 	 * The settings schema.
 	 *
-	 * Keys per field: `tab`, `type` (checkbox|select|color|number|textarea|email), `label`,
+	 * Keys per field: `tab`, `type` (checkbox|select|color|number|textarea|email|text), `label`,
 	 * `description`, `default` (value or Closure), `options` (array or Closure, selects only),
-	 * `cast` (`int` for selects holding IDs), `min` / `max` (numbers only).
+	 * `cast` (`int` for selects holding IDs), `min` / `max` (numbers only), `placeholder` (email, text).
 	 *
 	 * @return array<string,array>
 	 */
@@ -282,6 +283,36 @@ class Settings {
 				'description' => __( 'Leave empty to use the site\'s admin email address.', 'niroroadmap' ),
 				'default'     => '',
 			),
+			'notify_enabled'      => array(
+				'tab'         => 'notifications',
+				'type'        => 'checkbox',
+				'label'       => __( 'Let visitors subscribe to an item', 'niroroadmap' ),
+				'description' => __( 'Adds a "Notify me" box to the item popup. Visitors confirm their address from an email first; then they get an email when the item moves to another status. Every email has an unsubscribe link. When off, nothing is offered and nothing is sent.', 'niroroadmap' ),
+				'default'     => false,
+			),
+			'notify_comments'     => array(
+				'tab'         => 'notifications',
+				'type'        => 'checkbox',
+				'label'       => __( 'Also email subscribers when your team comments', 'niroroadmap' ),
+				'description' => __( 'Sent for approved comments by users who can edit posts (shown with a "Team" badge). Needs comments to be turned on.', 'niroroadmap' ),
+				'default'     => false,
+			),
+			'notify_from_name'    => array(
+				'tab'         => 'notifications',
+				'type'        => 'text',
+				'label'       => __( 'From name', 'niroroadmap' ),
+				'description' => __( 'The sender name on these emails. Leave empty to use the site title.', 'niroroadmap' ),
+				'default'     => '',
+				'placeholder' => wp_specialchars_decode( get_bloginfo( 'name' ), ENT_QUOTES ),
+			),
+			'notify_from_email'   => array(
+				'tab'         => 'notifications',
+				'type'        => 'email',
+				'label'       => __( 'From address', 'niroroadmap' ),
+				'description' => __( 'The sender address on these emails. Leave empty to use the WordPress default. Use an address on your own domain so the emails are not marked as spam.', 'niroroadmap' ),
+				'default'     => '',
+				'placeholder' => '',
+			),
 			'toolbar_enabled'     => array(
 				'tab'         => 'toolbar',
 				'type'        => 'checkbox',
@@ -404,7 +435,7 @@ class Settings {
 				'tab'         => 'advanced',
 				'type'        => 'checkbox',
 				'label'       => __( 'Delete all data when the plugin is uninstalled', 'niroroadmap' ),
-				'description' => __( 'Removes roadmap items (with their votes and comments), statuses, products, tags and these settings. The Roadmap page is kept. When off, everything is kept.', 'niroroadmap' ),
+				'description' => __( 'Removes roadmap items (with their votes, comments and subscribers), statuses, products, tags and these settings. The Roadmap page is kept. When off, everything is kept.', 'niroroadmap' ),
 				'default'     => false,
 			),
 		);
@@ -601,6 +632,9 @@ class Settings {
 
 			case 'textarea':
 				return trim( wp_strip_all_tags( $value ) );
+
+			case 'text':
+				return mb_substr( trim( sanitize_text_field( $value ) ), 0, 100 );
 		}
 
 		return null;

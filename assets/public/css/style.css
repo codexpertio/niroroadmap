@@ -717,3 +717,172 @@
 .nr-history-date {
 	color: var(--nr-muted);
 }
+
+/* Get updates */
+.nr-subscribe {
+	margin-top: 18px;
+	padding: 14px 16px;
+	background: var(--nr-bg);
+	border: 1px solid var(--nr-border);
+	border-radius: var(--nr-radius);
+	font-size: 14px;
+	color: var(--nr-text);
+}
+.nr-subscribe h3 {
+	margin: 0 0 4px;
+	font-size: 14px;
+}
+.nr-subscribe p {
+	margin: 0 0 10px;
+}
+.nr-subscribe-intro {
+	color: var(--nr-muted);
+}
+.nr-subscribe-offer {
+	font-weight: 600;
+	color: var(--nr-accent);
+}
+.nr-subscribe [hidden] {
+	display: none;
+}
+.nr-subscribe-form .nr-field {
+	margin: 0 0 10px;
+}
+.nr-subscribe-form .nr-field label {
+	display: block;
+	margin-bottom: 4px;
+	font-size: 13px;
+	font-weight: 600;
+}
+.nr-subscribe-form input[type="email"] {
+	box-sizing: border-box;
+	width: 100%;
+	padding: 8px 10px;
+	font: inherit;
+	font-size: 14px;
+	color: var(--nr-text);
+	background: var(--nr-card);
+	border: 1px solid var(--nr-border);
+	border-radius: calc(var(--nr-radius) / 2);
+}
+.nr-subscribe-consent {
+	display: flex;
+	gap: 8px;
+	align-items: flex-start;
+	margin: 0 0 10px;
+	font-size: 13px;
+}
+.nr-subscribe-consent input {
+	margin: 2px 0 0;
+}
+.nr-subscribe-form .nr-hp {
+	position: absolute;
+	left: -9999px;
+	width: 1px;
+	height: 1px;
+	overflow: hidden;
+}
+.nr-subscribe-submit,
+.nr-subscribe-toggle {
+	padding: 8px 16px;
+	font: inherit;
+	font-weight: 600;
+	color: #fff;
+	background: var(--nr-accent);
+	border: 1px solid var(--nr-accent);
+	border-radius: calc(var(--nr-radius) / 2);
+	cursor: pointer;
+}
+.nr-subscribe-toggle[aria-pressed="true"] {
+	color: var(--nr-text);
+	background: var(--nr-card);
+	border-color: var(--nr-border);
+}
+.nr-subscribe-submit:disabled,
+.nr-subscribe-toggle:disabled {
+	opacity: 0.6;
+	cursor: default;
+}
+.nr-subscribe-message {
+	margin: 10px 0 0;
+	font-size: 13px;
+}
+.nr-subscribe-message:empty {
+	display: none;
+}
+
+/* Banner for the links in subscriber emails */
+.nr-sub-notice {
+	display: flex;
+	gap: 14px;
+	align-items: flex-start;
+	box-sizing: border-box;
+	margin: 0 0 24px;
+	padding: 18px 20px;
+	color: #111827;
+	background: #fff;
+	border: 1px solid #e5e7eb;
+	border-left: 4px solid var(--nr-accent, #2563eb);
+	border-radius: var(--nr-radius, 12px);
+	box-shadow: 0 1px 3px rgba(17, 24, 39, 0.08);
+	font-size: 15px;
+	line-height: 1.5;
+}
+.nr-sub-notice-success {
+	border-left-color: #16a34a;
+}
+.nr-sub-notice-error {
+	border-left-color: #dc2626;
+}
+.nr-sub-notice-icon {
+	flex: none;
+	display: inline-flex;
+	align-items: center;
+	justify-content: center;
+	width: 36px;
+	height: 36px;
+	color: var(--nr-accent, #2563eb);
+	background: color-mix(in srgb, currentColor 12%, transparent);
+	border-radius: 50%;
+}
+.nr-sub-notice-success .nr-sub-notice-icon {
+	color: #16a34a;
+}
+.nr-sub-notice-error .nr-sub-notice-icon {
+	color: #dc2626;
+}
+.nr-sub-notice-icon svg {
+	width: 20px;
+	height: 20px;
+}
+.nr-sub-notice-body {
+	flex: 1;
+	min-width: 0;
+}
+.nr-sub-notice p {
+	margin: 0;
+}
+.nr-sub-notice-title {
+	font-weight: 600;
+}
+.nr-sub-notice-text {
+	color: #4b5563;
+	overflow-wrap: anywhere;
+}
+.nr-sub-notice form {
+	margin: 12px 0 0;
+}
+.nr-sub-notice-btn {
+	padding: 9px 18px;
+	font: inherit;
+	font-weight: 600;
+	color: #fff;
+	background: var(--nr-accent, #2563eb);
+	border: 0;
+	border-radius: calc(var(--nr-radius, 12px) / 2);
+	cursor: pointer;
+}
+.nr-sub-notice-btn:hover,
+.nr-sub-notice-btn:focus-visible {
+	filter: brightness(0.92);
+}

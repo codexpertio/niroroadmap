@@ -8,6 +8,7 @@ use NiroRoadmap\Helper\Voter;
 use NiroRoadmap\Model\Fields;
 use NiroRoadmap\Model\Roadmap;
 use NiroRoadmap\Model\Status_Log;
+use NiroRoadmap\Model\Subscriber;
 use NiroRoadmap\Model\Vote;
 use NiroRoadmap\Traits\Rest;
 
@@ -97,6 +98,11 @@ class Task {
 			if ( count( $timeline ) > 1 ) {
 				$data['history'] = $timeline;
 			}
+		}
+
+		// Guests subscribe by email, so only a logged-in user's state is known.
+		if ( Subscriber::enabled() && is_user_logged_in() ) {
+			$data['subscribed'] = (bool) Subscriber::for_user( $task->ID, get_current_user_id() );
 		}
 
 		$this->response_success(
