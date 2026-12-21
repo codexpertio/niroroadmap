@@ -9,6 +9,7 @@ use NiroRoadmap\API\Option;
 use NiroRoadmap\API\Task;
 use NiroRoadmap\API\Stage;
 use NiroRoadmap\API\Submission;
+use NiroRoadmap\API\Subscription;
 use NiroRoadmap\Traits\Hook;
 use NiroRoadmap\Traits\Auth;
 use NiroRoadmap\Traits\Rest;
@@ -149,6 +150,47 @@ class API {
 					),
 				),
 				'permission_callback' => '__return_true',
+			)
+		);
+
+		register_rest_route(
+			$this->namespace,
+			'/tasks/(?P<id>\d+)/subscribe',
+			array(
+				array(
+					'methods'             => WP_REST_Server::CREATABLE,
+					'callback'            => array( new Subscription(), 'create' ),
+					'args'                => array(
+						'id'      => array(
+							'description' => __( 'The `task` ID', 'niroroadmap' ),
+							'required'    => true,
+						),
+						'email'   => array(
+							'description' => __( 'The subscriber email (guests)', 'niroroadmap' ),
+							'type'        => 'string',
+						),
+						'consent' => array(
+							'description' => __( 'Whether the guest agreed to receive emails', 'niroroadmap' ),
+							'type'        => 'boolean',
+						),
+						'website' => array(
+							'description' => __( 'Leave empty. Spam trap.', 'niroroadmap' ),
+							'type'        => 'string',
+						),
+					),
+					'permission_callback' => '__return_true',
+				),
+				array(
+					'methods'             => WP_REST_Server::DELETABLE,
+					'callback'            => array( new Subscription(), 'delete' ),
+					'args'                => array(
+						'id' => array(
+							'description' => __( 'The `task` ID', 'niroroadmap' ),
+							'required'    => true,
+						),
+					),
+					'permission_callback' => '__return_true',
+				),
 			)
 		);
 
