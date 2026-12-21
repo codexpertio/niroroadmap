@@ -47,6 +47,14 @@ class Front {
 				'send'          => __( 'Send idea', 'niroroadmap' ),
 				'failed'        => __( 'Your idea could not be sent. Please try again.', 'niroroadmap' ),
 			),
+			'subscribe'         => array(
+				'notify'       => __( 'Notify me', 'niroroadmap' ),
+				'stop'         => __( 'Stop notifications', 'niroroadmap' ),
+				'sending'      => __( 'Sending…', 'niroroadmap' ),
+				'failed'       => __( 'Something went wrong. Please try again.', 'niroroadmap' ),
+				'need_email'   => __( 'Please enter your email address.', 'niroroadmap' ),
+				'need_consent' => __( 'Please agree to receive emails about this item.', 'niroroadmap' ),
+			),
 			'comments'          => array(
 				'loading'     => __( 'Loading comments…', 'niroroadmap' ),
 				'load_failed' => __( 'Could not load comments.', 'niroroadmap' ),
