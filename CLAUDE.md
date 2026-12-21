@@ -108,16 +108,17 @@ app/
   Bootstrap/              Installer (activation), Activator (every load), Migrator (one-time data migrations), Initializer (controllers), Uninstaller (deactivation!)
     Activator/            Post_Type, Taxonomy (registered on init)
   Controller/
-    Admin/                Asset, Getting_Started, Init (status color field), Item_Fields, Settings, Submissions
-    Common/               API (REST routes), Blocks, Comments (auto-close), Fields (register meta), Init (assets, term order, vote cleanup), Status_History
-    Front/                Front (assets, body class, JS strings), Shortcode, Legacy_Urls (301 from the old archive slugs, rewrites old links in text)
-  API/                    REST handlers: Task, Comment, Submission, Stage, Option
-  Model/                  Roadmap (board data + render), Vote, Comment, Submission, Fields, Status_Log, Toolbar, Views
+    Admin/                Asset, Getting_Started, Init (status color field), Item_Fields, Settings, Submissions, Subscribers (column, box, delete, CSV)
+    Common/               API (REST routes), Blocks, Comments (auto-close), Fields (register meta), Init (assets, term order, vote cleanup), Notifications (queue emails, cron jobs, privacy tools), Status_History
+    Front/                Front (assets, body class, JS strings), Shortcode, Legacy_Urls (301 from the old archive slugs, rewrites old links in text), Subscription_Links (confirm/unsubscribe links from emails)
+  API/                    REST handlers: Task, Comment, Submission, Subscription, Stage, Option
+  Model/                  Roadmap (board data + render), Vote, Comment, Submission, Subscriber, Notification, Fields, Status_Log, Toolbar, Views
   Helper/                 Settings (schema), Voter, Rate_Limit, Sample_Data, Utility, functions.php
   Traits/                 Hook, Asset, Rest, Auth, Menu, Cleaner, Cache, Limiter
   Blocks/roadmap/         block.json, index.js, edit.js, render.php, editor.scss (source of build/roadmap/)
   Config/autoload.php     Requires every other app/Config/*.php (there are none)
 views/shortcodes/         roadmap.php (wrapper + popup), board.php, list.php, timeline.php, toolbar.php, switcher.php, suggest.php
+views/emails/             layout.php, confirm.php, status-change.php, team-comment.php (each renders HTML or plain text by `$plain`; theme override niroroadmap/emails/)
 assets/
   common/                 init.js, init.css, img/loader.gif — loaded on every front and admin page
   public/js/              script.js (popup, votes, comments, suggest, drag, Load more), toolbar.js, views.js
@@ -132,7 +133,7 @@ svn-assets/               WordPress.org banners, icons, screenshots, blueprints/
 ## Load order
 
 1. Activation → `Installer::install()` (see Lifecycle).
-2. `plugins_loaded` → `Activator::activate()`: CPT and taxonomies on `init`, `Installer::seed_statuses()` on `init` 20, `Installer::maybe_upgrade()` (creates the two tables when their schema option differs), `update_option( 'niroroadmap_activated', true )`.
+2. `plugins_loaded` → `Activator::activate()`: CPT and taxonomies on `init`, `Installer::seed_statuses()` on `init` 20, `Installer::maybe_upgrade()` (creates the three tables when their schema option differs), `update_option( 'niroroadmap_activated', true )`.
 3. `plugins_loaded` → `Initializer::initialize()` instantiates every class in `Controller/Admin/` when `is_admin()`, `Controller/Front/` otherwise, and `Controller/Common/` always, by globbing the folder. **A new controller file is loaded automatically**; its constructor registers hooks through `Traits\Hook` (`action()`, `filter()`, `shortcode()`).
 
 Admin controllers are constructed before Common ones, so on the same hook and priority their callbacks run first.
@@ -147,10 +148,13 @@ Admin controllers are constructed before Common ones, so on the same hook and pr
 | `niroroadmap_tag` | taxonomy (flat) | Rewrite `roadmap-tag` |
 | `{prefix}niroroadmap_votes` | table | One row per voter per item; UNIQUE `(item_id, voter_hash)` and `(item_id, fingerprint_hash)`; schema option `niroroadmap_schema_version` |
 | `{prefix}niroroadmap_status_log` | table | from/to term id + name snapshot, `user_id`, `created_at` UTC; schema option `niroroadmap_status_log_schema` |
+| `{prefix}niroroadmap_subscribers` | table | `item_id`, `email` (lowercased), `user_id`, `token` (32 hex, for the email links), `last_log` (status log row last mailed), `confirmed_at` (NULL until double opt-in), `created_at` UTC; UNIQUE `(item_id, email)`; schema option `niroroadmap_subscribers_schema`; unconfirmed rows older than 7 days are purged on the next subscribe |
 | `upvote`, `downvote` | post meta (unprefixed) | Display counters, changed only by `Vote::bump()` in one SQL statement; existing pre-table counts are kept |
 | `_niroroadmap_target`, `_target_sort`, `_release_date`, `_version`, `_effort`, `_notes`, `_link`, `_hide_votes`, `_pinned` | post meta | `Model\Fields` constants; registered with `show_in_rest => false` on purpose |
 | `_niroroadmap_submitted`, `_submitter_name`, `_submitter_email` | post meta | Visitor submissions (`Model\Submission` constants) |
 | `_niroroadmap_sample` | post + term meta | Example content flag (`Sample_Data::FLAG`) |
+| `_niroroadmap_notified` | comment meta | A team comment was queued for subscribers (`Notification::COMMENT_META`, added unique so it is queued once) |
+| `niroroadmap_notify_status` (`[ item_id ]`), `niroroadmap_notify_comment` (`[ comment_id, after_subscriber_id ]`) | WP-Cron single events | Subscriber email batches (`Notification::STATUS_HOOK` / `COMMENT_HOOK`) |
 | `niroroadmap_settings` | option | All settings (see Settings) |
 | `niroroadmap_db_version`, `niroroadmap_activated`, `niroroadmap_page_id` (legacy roadmap page), `niroroadmap_statuses_seeded` (`pending`/`yes`), `niroroadmap_getting_started_done`, `niroroadmap_migration_version` (`Migrator::VERSION`; set on a fresh install so it never scans), `niroroadmap_links_cursor` (last post ID the background link migration handled; gone when done), `niroroadmap_rewrite_version` (`Activator::REWRITE_VERSION`) | options | |
 | `niroroadmap_activation_redirect` (60 s), `niroroadmap_field_errors_{user_id}` (5 min), `niroroadmap_rl_{md5}` | transients | Redirect to Getting Started; meta box errors; rate limit windows |
@@ -163,8 +167,8 @@ Status order: term meta `menu_order`, applied by the `get_terms` filter in `Comm
 
 ## Settings
 
-`Helper\Settings::fields()` is the single schema: tab, type (`checkbox|select|color|number|textarea|email`), label,
-description, default (value or Closure), options (Closure), `cast` `int`, `min`/`max`. It drives defaults,
+`Helper\Settings::fields()` is the single schema: tab, type (`checkbox|select|color|number|textarea|email|text`), label,
+description, default (value or Closure), options (Closure), `cast` `int`, `min`/`max`, `placeholder` (email, text; an email field without one shows the admin email). `text` is `sanitize_text_field()`, 100 characters. It drives defaults,
 `Settings::get()` casting, `Settings::sanitize()` and the form in `Controller\Admin\Settings`.
 
 | Tab | Keys (default) |
@@ -173,6 +177,7 @@ description, default (value or Closure), options (Closure), `cast` `int`, `min`/
 | voting | `vote_who` (`everyone`/`logged_in`), `allow_vote_change` (off), `show_downvotes_to` (`everyone`/`admins`) |
 | comments | `comments_enabled` (off), `comments_login` (off), `comments_order` (`oldest`/`newest`), `comments_auto_close` (off) |
 | submissions | `submissions_enabled` (off), `submissions_login` (off), `submissions_identity` (`off`/`optional`/`required`, optional), `submissions_status` (under-review term), `submissions_auto_vote` (on), `submissions_notify` (on), `submissions_email` ('') |
+| notifications | `notify_enabled` (off), `notify_comments` (off), `notify_from_name` ('' → site title), `notify_from_email` ('' → WordPress default) |
 | toolbar | `toolbar_enabled` (off), `toolbar_sort` (`manual`), `toolbar_filter_search`, `toolbar_filter_tag`, `toolbar_filter_product` (on) |
 | views | `view_default` (`board`), `view_switcher` (off), `view_mobile_list` (off), `view_timeline_group` (`quarter`), `board_per_column` (10, 0–500) |
 | appearance | `color_scheme` (`light`/`dark`/`auto`), `accent_color` (`#2563eb`), `card_radius` (12, 0–32), `custom_css` ('') |
@@ -210,6 +215,8 @@ through `Utility::get_template()` (extracts `$args` keys and also leaves `$args`
 default view, plus the list when `view_mobile_list` applies. Every item appears once per rendered view with the
 same `data-task`; only the board card carries `id="nr-task-{id}"`.
 
+With `notify_enabled` the popup also has `#nr-subscribe` (template arg `notify_enabled` from `get_roadmap()`): a toggle `#nr-subscribe-toggle` and a guest form `#nr-subscribe-form` (email, consent, honeypot `website`), both `hidden` in the markup so cached pages are the same for everyone; `script.js` shows one.
+
 The popup (`#nr-modal-overlay`) is printed once per request (`did_action( 'niroroadmap_modal_rendered' )`), the
 suggest dialog once (`niroroadmap_suggest_rendered`). Tests unset these from `$GLOBALS['wp_actions']` to render again.
 
@@ -231,6 +238,7 @@ so attribute order matters.
 - Globals: `NIROROADMAP` (`api_base`, `nonce`; `settings` with strings and flags added by `Front` through the `niroroadmap-localized_vars` filter, front end only), `NIROROADMAP_TOOLBAR.i18n`, `window.NiroRoadmapPaging` (`refresh( column )`, `reveal( card )`).
 - `script.js`: popup with zoom animation, `GET /tasks/{id}`, votes, comments (paged, one reply level), suggest dialog with focus trap and similar-item search, editor drag and drop, Load more. Only logged-in visitors (body class `logged-in`) send `X-WP-Nonce`. Guests send none, because core refuses an expired nonce with 403 even on public routes, and a cached page's nonce expires.
 - Drag and drop: `.task-editor .nr-kanban-list` sortable; body class `task-editor` is added for `edit_pages` users. On drop it posts `/tasks/{id}/move` and `/tasks/order` (ids `nr-task-{id}` of that column). `toolbar.js` disables sorting while a search, filter or non-manual sort is active.
+- Get updates (`script.js`): logged-in (body class `logged-in`) → toggle, enabled once `GET /tasks/{id}` returns `subscribed`, then `POST`/`DELETE /tasks/{id}/subscribe` (`aria-pressed`); guests → form, email + consent checked first. A successful vote or comment shows `#nr-subscribe-offer` unless already subscribed. Strings in `NIROROADMAP.settings.subscribe`.
 - `toolbar.js`: client-side only. Accent-folded search over title + tags with `<mark>` highlighting, sort within each column (pinned first), tag/product filters. State in the URL: `nr_q`, `nr_sort`, `nr_tag`, `nr_product`, suffixed `_2`, `_3` … for later toolbar boards on the page. Emits `nr:sorted` on the board element.
 - `views.js`: shows one `[data-nr-view]` panel; `nr_view` (+ suffix) in the URL, `niroroadmap_view` in localStorage, list at ≤640 px when `data-nr-mobile-view`; list column sorting via `aria-sort` headers.
 - Status screen: `admin/js/sorter.js` posts row ids `tag-{id}` to `/stages/order`.
@@ -244,11 +252,13 @@ models, not handlers.
 
 | Route | Who | Handler / notes |
 |---|---|---|
-| `GET /tasks/{id}` | public | `Task::get`: published, non-password items only (`Roadmap::get_public_item`); `nocache_headers()`; title, description, own `voted`, visible counts, `Fields::public_facts()`, `history` when `show_history` and >1 step |
+| `GET /tasks/{id}` | public | `Task::get`: published, non-password items only (`Roadmap::get_public_item`); `nocache_headers()`; title, description, own `voted`, visible counts, `Fields::public_facts()`, `history` when `show_history` and >1 step, `subscribed` for a logged-in user when `notify_enabled` |
 | `POST /tasks/{id}/vote` | public | `Task::vote`: `type` upvote/downvote; 401 when `vote_who` = logged_in, 403 downvote off, 429 rate limit (30/10 min), 409 duplicate (with the recorded `vote`) |
 | `GET /tasks/{id}/comments` | public | `Comment::get`: 404 when comments are off or the item isn't public; `page`, `per_page` 1–50 (20) |
 | `POST /tasks/{id}/comments` | public | `Comment::create`: honeypot `website`, 5/10 min per IP except `moderate_comments`, then core `wp_handle_comment_submission()` |
 | `POST /tasks/submit` | public | `Submission::create`: `product` required whenever the site has products (`Submission::products()`): an empty value from "— Choose —" is 400 "Please choose a product." (`submission_product_required`), and a site with none takes ideas without one. The REST argument still accepts empty so the model can say why; a non-integer is 400, honeypot, login setting (401), `elapsed` ≥ min time (400), 3/hour except `edit_others_posts`, `niroroadmap_submission_verify` (403); a refused idea gives its rate-limit slot back. Response never contains the new id |
+| `POST /tasks/{id}/subscribe` | public | `Subscription::create`: 404 when `notify_enabled` is off or the item isn't public; honeypot `website`; 10/hour per IP (`niroroadmap_subscribe_rate_limit`, slot given back on a 4xx); logged-in → own address, confirmed at once, `subscribed: true`; guest → `consent` (400) + valid `email` (400), confirmation email only for an unconfirmed row and at most 3/hour per address; a guest always gets the same "check your inbox" answer |
+| `DELETE /tasks/{id}/subscribe` | logged-in | `Subscription::delete`: 401 for guests (they use the email link); removes the user's confirmed row |
 | `GET /tasks/search?q=` | public | `Submission::search`: 30/min, ≤5 published non-password items `{ id, title }` |
 | `POST /tasks/{id}/move` | `can_move_task` | `edit_post` on the item + `assign_term` on the status → `wp_set_post_terms()` |
 | `POST /tasks/order` | `can_order_tasks` | every `nr-task-{id}` must be an item the user can edit → `menu_order` |
@@ -267,6 +277,7 @@ models, not handlers.
 - `Fields::public_facts()` is the only public view of item meta: cover, target (only with `show_target`), release, version, link. Effort and notes never leave the admin.
 - Comments are core comments; `Comment::format()` returns plain text escaped then linked (`a`, `p`, `br` only, `nofollow ugc`), never email or IP. Held comments are shown only to their logged-in author.
 - Submissions are created `pending` with the submitter in protected meta; terms are set with `wp_set_object_terms()` because the visitor has no capabilities; the notification email builds the edit link by hand.
+- Subscriptions (`Model\Subscriber`, `Model\Notification`): only confirmed rows are mailed. `Common\Notifications` queues on `set_object_terms` priority 20 (after `Status_History` logged it): one `niroroadmap_notify_status` event per item at `time() + niroroadmap_notification_delay` (300 s), skipped when one is already scheduled or the item has no confirmed subscriber. `send_status()` reads the item's newest log row, `Subscriber::claim()` moves each row's `last_log` in one UPDATE before mailing (so a change is never mailed twice, and a failed `wp_mail()` is not retried), skips a move undone before sending, mails only public items, and reschedules itself while a batch (`niroroadmap_notification_batch_size`, 50) is full. New subscribers start at the item's newest log row. Team comments (approved, `user_id` with `edit_posts`, `notify_comments` + comments on) are queued once per comment and never mailed to the commenter. Emails: HTML + plain `AltBody` (`phpmailer_init`), `List-Unsubscribe` + `List-Unsubscribe-Post`, From name/address via temporary `wp_mail_from*` filters, `niroroadmap_notification_email` (false skips). Links are `home_url( '/?nr_subscription=confirm|unsubscribe|unsubscribe-all&s=<id>&t=<token>' )`, handled by `Front\Subscription_Links` on `template_redirect` 0: a GET only shows a button, the POST acts (also serves one-click unsubscribe). Personal data exporter and eraser `niroroadmap-subscriptions`.
 - `Status_History` logs every `set_object_terms` change of `niroroadmap_status` on an item (editor, quick/bulk edit, REST move, imports), user 0 for code and visitors. The public timeline shows current status names and dates, never the user.
 
 ## Admin
@@ -275,6 +286,7 @@ models, not handlers.
 - Getting Started: four steps computed live from the site (example items don't count); redirect once after activation (not on bulk activation, AJAX, network admin); "New here?" notice on plugin screens until done; example content via `admin-post.php?action=niroroadmap_sample_items` (`do` = add/remove, `publish_pages`), which also ensures statuses and the Roadmap page. `Sample_Data::remove()` deletes only flagged items and unused flagged terms.
 - Statuses screen: color field (add/edit, nonce-checked, `sanitize_hex_color`), color column, drag to reorder.
 - Item screen (`Item_Fields`): "Roadmap details" box (nonce `niroroadmap_item_fields`; `Fields::sanitize()` keeps the old value of an invalid field and queues a message in a transient, shown as a classic notice or a block editor notice — see `take_errors()` for why the `Accept` header decides), "Status history" box (last 10). Items list: sortable Target and Votes columns (`sort_list()` keeps items without the meta and any existing meta query).
+- Subscribers (only while `notify_enabled`): Items list column (confirmed count); "Subscribers" box on the item screen for `manage_options` only (up to 50 rows, Delete via `admin-post.php?action=niroroadmap_delete_subscriber`, nonce `niroroadmap_delete_subscriber_{id}`; Export CSV via `niroroadmap_export_subscribers`, nonce `niroroadmap_export_subscribers_{item}`, formula-like cells prefixed with `'`).
 - Submissions: "Submitted by" column; **Approve** row action on pending visitor submissions (`admin-post.php?action=niroroadmap_approve_submission`, nonce `niroroadmap_approve_{id}`, `publish_post`).
 
 ## Hooks
@@ -285,16 +297,18 @@ Filters: `niroroadmap_setting_{$key}`, `niroroadmap-localized_vars` (hyphen), `n
 `niroroadmap_completed_status_slugs`, `niroroadmap_submission_rate_limit`, `niroroadmap_submission_verify`
 (only a `WP_Error` rejects), `niroroadmap_submissions_api_available`, `niroroadmap_submission_max_title` (200),
 `niroroadmap_submission_max_description` (2000), `niroroadmap_submission_min_time` (2000 ms),
-`niroroadmap_submission_notify_to`, `niroroadmap_docs_url`, `niroroadmap_support_url`.
+`niroroadmap_submission_notify_to`, `niroroadmap_subscribe_rate_limit`, `niroroadmap_notification_delay`,
+`niroroadmap_notification_batch_size`, `niroroadmap_notification_email`, `niroroadmap_email_template`,
+`niroroadmap_notification_item_url`, `niroroadmap_docs_url`, `niroroadmap_support_url`.
 
-Actions: `niroroadmap_comment_created`, `niroroadmap_submission_created`, `niroroadmap_archive_urls_changed` (once, after the link migration, with old base => new base); internal once-per-page markers
+Actions: `niroroadmap_comment_created`, `niroroadmap_submission_created`, `niroroadmap_archive_urls_changed` (once, after the link migration, with old base => new base); cron `niroroadmap_notify_status`, `niroroadmap_notify_comment`; internal once-per-page markers
 `niroroadmap_modal_rendered`, `niroroadmap_suggest_rendered`.
 
 ## Tests
 
 - Integration tests against the WordPress install the plugin sits in (`tests/bootstrap.php` loads `../../../../wp-load.php`, or `WP_LOAD_PATH`) and **its real database**. Never point them at production. Each test creates and deletes its own posts, terms and users.
 - WordPress must load before Composer's autoloader (`functions.php` exits without `ABSPATH`), hence `auto_prepend_file` in the `test` script.
-- Classes in `tests/PHP/`: `CommentTest`, `FieldsTest`, `StatusHistoryTest`, `SubmissionTest`, `MigrationTest`, `RewriteTest`, `SampleDataTest`, `ToolbarTest`, `ViewsTest`, `VoteTest` (154 tests, 626 assertions on PHP 7.4.30 and 8.3.0). `SampleDataTest` calls `item_ids()` and `term_in_use()` only: `remove()` and `uninstall.php` would delete this site's real example content and data.
+- Classes in `tests/PHP/`: `CommentTest`, `FieldsTest`, `StatusHistoryTest`, `SubmissionTest`, `SubscriptionTest`, `MigrationTest`, `RewriteTest`, `SampleDataTest`, `ToolbarTest`, `ViewsTest`, `VoteTest` (178 tests, 678 assertions on PHP 7.4.30 and 8.5.4). `CommentTest::test_content_is_plain_text_links_are_nofollow_ugc` fails on master too with the current WordPress (the link comes out as `href="//example.com/page\&quot;"`). `SubscriptionTest` captures mail with `pre_wp_mail`, so `AltBody` and the From filters are not exercised there. `SampleDataTest` calls `item_ids()` and `term_in_use()` only: `remove()` and `uninstall.php` would delete this site's real example content and data.
 - Run them on PHP 7.4 and the latest PHP: `php -d auto_prepend_file=tests/bootstrap.php vendor/bin/phpunit` with each binary. With Local, pass `-d mysqli.default_socket=~/.config/Local/run/<site id>/mysql/mysqld.sock`, and for 7.4 use Local's own PHP (`lightning-services/php-7.4*/bin/linux/bin/php` with its `shared-libs` on `LD_LIBRARY_PATH` and `-c` the site's `conf/php/php.ini`).
 - Tests pin every setting they depend on with `niroroadmap_setting_{$key}` filters, need the default status slugs to exist, and mark the block test incomplete when `build/` is missing.
 
@@ -313,13 +327,13 @@ Actions: `niroroadmap_comment_created`, `niroroadmap_submission_created`, `niror
 | Activation | `niroroadmap_install()` → `Installer::install()` | db version option; create both tables; find a page with `[niroroadmap]`, `[roadmap]` or the block (SQL + shortcode regex, `has_shortcode()` can't work yet) or create a published "Roadmap" page, store it in `roadmap_page`; set the redirect transient; flag statuses `pending` the first time only; mark the migration done when `niroroadmap_activated` doesn't exist yet (fresh install — not `niroroadmap_db_version`, which deactivation deletes) |
 | Every load | `Activator::activate()` | register CPT/taxonomies, seed statuses on `init` 20 when `pending` and none exist, flush rewrite rules on `init` 99 once per `REWRITE_VERSION`, `Migrator::maybe_run()` on `init` 100, `maybe_upgrade()` |
 | Deactivation | `niroroadmap_uninstall()` → `Bootstrap\Uninstaller` (misleading names) | deletes `niroroadmap_db_version` only |
-| Uninstall | `uninstall.php` | always deletes the eight internal options and the `niroroadmap_migrate_links` cron event; with `delete_on_uninstall`: registers the taxonomies, force-deletes every item (meta and comments go with them), deletes all terms, drops both tables, deletes schema options and settings. The Roadmap page is always kept |
+| Uninstall | `uninstall.php` | always deletes the eight internal options, the `niroroadmap_migrate_links` cron event and every `niroroadmap_notify_status` / `niroroadmap_notify_comment` event (`wp_unschedule_hook()`); with `delete_on_uninstall`: registers the taxonomies, force-deletes every item (meta and comments go with them), deletes all terms, drops the three tables, deletes schema options and settings. The Roadmap page is always kept |
 
 The archive slugs are `roadmap-status`, `roadmap-product` and `roadmap-tag`. The old `product-cat`, `product-brand` and `product-tag` collided with shop plugins (`product-tag` is WooCommerce's tag base) and only 301 now, from `Controller\Front\Legacy_Urls`, when nothing else answers the URL (a 404, or a feed with no queried object, since core answers any `<path>/feed/` with an empty comments feed); `/feed/`, `/feed/<type>/` and `/page/N/` keep their suffix. The redirect stays for links outside the site (search engines, bookmarks, other sites).
 
 Link migration (`Bootstrap\Migrator`), in the background, never asking the site owner: on the first load after an update it rewrites classic menu custom links (`_menu_item_url`), `core/navigation-link`/`navigation-submenu` in `wp_navigation`, `wp_template`, `wp_template_part` (taxonomy links from their term `id`), and text/block/custom HTML widgets; then WP-Cron event `niroroadmap_migrate_links` updates post content in batches of 100, for up to `Migrator::TIME_LIMIT` (20) seconds per cron run with the cursor saved after each batch, through `Migrator::update_content()` (keeps a revision, kses off for the write) and fires `niroroadmap_archive_urls_changed` at the end. A lost event is rescheduled on `init` while the cursor exists. `Legacy_Urls::replace()` touches only this site's URLs and rewrites an old URL only when a roadmap term has that slug: on 1.2.0 `/product-tag/<slug>/` always showed the roadmap tag, so a stored link follows it even when WooCommerce has the same slug, while links to shop-only slugs stay as they are. Typed or bookmarked `/product-tag/<slug>/` URLs belong to the shop now. Adding a migration: write it in `Migrator`, bump `Migrator::VERSION`. Changing a slug again: never reuse a shop plugin's base, bump `Activator::REWRITE_VERSION` so sites flush, and add the old base to `Legacy_Urls::SLUGS`.
 
-Deleting an item for good also deletes its vote rows and status log (`deleted_post` hooks in `Common\Init` and `Common\Status_History`).
+Deleting an item for good also deletes its vote rows, status log and subscribers (`deleted_post` hooks in `Common\Init`, `Common\Status_History` and `Common\Notifications`).
 
 ## Release and CI
 
@@ -341,3 +355,5 @@ data change both. Never put issue or PR numbers in the changelog.
 - The board query doesn't exclude password-protected items, but the popup API does (404 "Task not found").
 - The custom CSS description says it loads only on roadmap pages; `Front::add_assets()` loads it with `style.css` and `script.js` on every front-end page.
 - `script.js` has two untranslated strings: "Loading…" and "Could not load details.".
+- With the default PHP `mail()` transport, PHPMailer Q-encodes any header over ~55 characters, so `List-Unsubscribe` arrives as an RFC 2047 encoded-word that clients may not use for one-click unsubscribe. Over SMTP (an SMTP plugin) it is sent as is. The links in the email body work either way.
+- `Notification::send_status()` claims a subscriber before `wp_mail()`: a failed send is not retried (chosen over ever mailing a change twice).
