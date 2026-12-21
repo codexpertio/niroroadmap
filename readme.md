@@ -15,12 +15,13 @@
 - **Voting** with one vote per visitor per item, enforced on the server. No account needed, or require a login.
 - **Comments** in each item's popup, built on native WordPress comments, so moderation and spam plugins keep working.
 - **Suggest an idea** form with duplicate detection. Ideas arrive as *Pending* items and stay hidden until you approve them.
+- **Status updates by email**: visitors subscribe to an item and get an email when its status changes (and, optionally, when your team comments). Double opt-in for guests, unsubscribe links in every email, sent in background batches.
 - **Search, sort and filter toolbar** (by votes, newest, oldest, most commented; by tag and product).
 - **Drag and drop** for editors, on the public board and in the admin, for items and for statuses.
 - **Products and tags** for separate roadmaps and labels.
 - **Item details**: target date or quarter, release date and version, link, cover image, effort size, private team notes, pinning.
 - **Status history** that records every change, with an optional public timeline.
-- **Settings page** with eight tabs (General, Voting, Comments, Submissions, Toolbar, Views, Appearance, Advanced). Light, dark or auto color scheme, accent color, corner radius and custom CSS.
+- **Settings page** with nine tabs (General, Voting, Comments, Submissions, Notifications, Toolbar, Views, Appearance, Advanced). Light, dark or auto color scheme, accent color, corner radius and custom CSS.
 - **Shortcode and Roadmap block**, with the same options.
 - **REST API** under `niroroadmap/v1`, plus filters and actions for developers.
 - **Responsive and accessible**: keyboard navigation, reduced-motion support, and a list view for narrow screens.
@@ -99,6 +100,7 @@ Namespace: `/wp-json/niroroadmap/v1`. Public routes are rate limited.
 | `/tasks/{id}/comments` | `GET`, `POST` | Anyone* | List or add comments. Params: `page`; `content`, `parent`, `name`, `email`. |
 | `/tasks/submit` | `POST` | Anyone* | Suggest an idea. Params: `title`, `description`, `product`, `name`, `email`. |
 | `/tasks/search` | `GET` | Anyone | Find similar items. Param: `q`. |
+| `/tasks/{id}/subscribe` | `POST`, `DELETE` | Anyone (`DELETE`: logged-in) | Subscribe to status emails. Params: `email`, `consent` (guests). Logged-in users are subscribed at once; guests confirm by email. |
 | `/tasks/{id}/move` | `POST` | Editors | Move an item to another status. Param: `stage`. |
 | `/tasks/order` | `POST` | Editors | Save the order of items. Param: `order` (array of item IDs). |
 | `/stages/order` | `POST` | Editors | Save the order of statuses. Param: `order` (array of status IDs). |
@@ -110,7 +112,8 @@ Namespace: `/wp-json/niroroadmap/v1`. Public routes are rate limited.
 Roadmap data is a regular custom post type, `niroroadmap_item`, with the taxonomies `niroroadmap_status`, `niroroadmap_product` and `niroroadmap_tag`, so it works with the standard WordPress APIs.
 
 - `niroroadmap_get_setting( $key )` returns a plugin setting. The `niroroadmap_setting_{$key}` filter has the last word on any of them.
-- Filters include `niroroadmap_get_posts`, `niroroadmap_show_stage_links`, `niroroadmap_vote_fingerprint`, `niroroadmap_vote_rate_limit`, `niroroadmap_comment_rate_limit`, `niroroadmap_submission_verify` (add a CAPTCHA), `niroroadmap_submission_notify_to`, `niroroadmap_docs_url` and `niroroadmap_support_url`.
+- Filters include `niroroadmap_get_posts`, `niroroadmap_show_stage_links`, `niroroadmap_vote_fingerprint`, `niroroadmap_vote_rate_limit`, `niroroadmap_comment_rate_limit`, `niroroadmap_submission_verify` (add a CAPTCHA), `niroroadmap_submission_notify_to`, `niroroadmap_subscribe_rate_limit`, `niroroadmap_notification_delay`, `niroroadmap_notification_batch_size`, `niroroadmap_notification_email`, `niroroadmap_email_template`, `niroroadmap_docs_url` and `niroroadmap_support_url`.
+- Subscriber emails use the templates in `views/emails/`; copy one to `niroroadmap/emails/` in your theme to override it.
 - Actions: `niroroadmap_comment_created`, `niroroadmap_submission_created` and `niroroadmap_archive_urls_changed` (once, after an update has moved stored links to the new archive addresses).
 - Restyle the board by overriding `--nr-bg`, `--nr-card`, `--nr-border`, `--nr-text`, `--nr-muted`, `--nr-accent` and `--nr-radius` on `.nr-kanban-columns` and `.nr-modal-overlay`.
 
