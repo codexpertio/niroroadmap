@@ -204,6 +204,118 @@ jQuery(
 			];
 		};
 
+		// Get updates: a one-click toggle for logged-in visitors; guests subscribe by email and confirm it.
+		const subscribeBox = $( "#nr-subscribe" );
+		const U            = NIROROADMAP.settings.subscribe || {};
+		const loggedIn     = document.body.classList.contains( "logged-in" );
+
+		const setSubscribed = (on) => {
+			$( "#nr-subscribe-toggle" ).attr( "aria-pressed", on ? "true" : "false" ).text( on ? U.stop : U.notify );
+			if (on) {
+				$( "#nr-subscribe-offer" ).prop( "hidden", true );
+			}
+		};
+
+		const resetSubscribe = () => {
+			$( "#nr-subscribe-message" ).text( "" );
+			$( "#nr-subscribe-offer" ).prop( "hidden", true );
+			$( "#nr-subscribe-toggle" ).prop( "hidden", ! loggedIn ).prop( "disabled", true );
+			$( "#nr-subscribe-consent" ).prop( "checked", false );
+			$( "#nr-subscribe-form" ).prop( "hidden", loggedIn );
+			setSubscribed( false );
+		};
+
+		// After a vote or a comment, offer updates unless the visitor already has them.
+		const offerSubscribe = () => {
+			const guestDone = ! loggedIn && $( "#nr-subscribe-form" ).prop( "hidden" );
+
+			if ( ! subscribeBox.length || guestDone || $( "#nr-subscribe-toggle" ).attr( "aria-pressed" ) === "true") {
+				return;
+			}
+
+			$( "#nr-subscribe-offer" ).prop( "hidden", false );
+			if ( ! loggedIn && ! $( "#nr-subscribe-email" ).val()) {
+				$( "#nr-subscribe-email" ).val( $( "#nr-comment-email" ).val() || "" );
+			}
+		};
+
+		$( "#nr-subscribe-toggle" ).on(
+			"click",
+			function () {
+				const button = $( this );
+				const taskId = $( "#nr-modal-id" ).val();
+				const on     = button.attr( "aria-pressed" ) === "true";
+
+				button.prop( "disabled", true );
+				$( "#nr-subscribe-message" ).text( "" );
+
+				request( `/tasks/${taskId}/subscribe`, on ? "DELETE" : "POST" ).done(
+					function (response) {
+						if ($( "#nr-modal-id" ).val() === taskId) {
+							setSubscribed( response.data.subscribed );
+							$( "#nr-subscribe-message" ).text( response.data.message );
+						}
+					}
+				).fail(
+					function (xhr) {
+						const data = xhr.responseJSON && xhr.responseJSON.data;
+						$( "#nr-subscribe-message" ).text( (data && data.message) || U.failed );
+					}
+				).always(
+					function () {
+						button.prop( "disabled", false );
+					}
+				);
+			}
+		);
+
+		$( "#nr-subscribe-form" ).on(
+			"submit",
+			function (e) {
+				e.preventDefault();
+
+				const form    = $( this );
+				const taskId  = $( "#nr-modal-id" ).val();
+				const message = $( "#nr-subscribe-message" );
+				const submit  = $( "#nr-subscribe-submit" );
+
+				message.text( "" );
+
+				if ( ! $.trim( $( "#nr-subscribe-email" ).val() )) {
+					message.text( U.need_email );
+					$( "#nr-subscribe-email" ).trigger( "focus" );
+					return;
+				}
+
+				if ( ! $( "#nr-subscribe-consent" ).prop( "checked" )) {
+					message.text( U.need_consent );
+					$( "#nr-subscribe-consent" ).trigger( "focus" );
+					return;
+				}
+
+				submit.prop( "disabled", true ).text( U.sending );
+
+				request( `/tasks/${taskId}/subscribe`, "POST", form.serialize() ).done(
+					function (response) {
+						if ($( "#nr-modal-id" ).val() === taskId) {
+							form.prop( "hidden", true );
+							$( "#nr-subscribe-offer" ).prop( "hidden", true );
+							message.text( response.data.message );
+						}
+					}
+				).fail(
+					function (xhr) {
+						const data = xhr.responseJSON && xhr.responseJSON.data;
+						message.text( (data && data.message) || U.failed );
+					}
+				).always(
+					function () {
+						submit.prop( "disabled", false ).text( U.notify );
+					}
+				);
+			}
+		);
+
 		// Comments. Loaded only when a popup opens; all text is built with .text() except the
 		// comment body, which the server has already escaped and filtered to <a>, <p>, <br>.
 		const commentsBox = $( "#nr-comments" );
@@ -433,6 +545,9 @@ jQuery(
 						}
 
 						$( "#nr-comments-note" ).text( "" );
+						if ($( "#nr-modal-id" ).val() === String( taskId )) {
+							offerSubscribe();
+						}
 						// Keep the guest's name and email for their next comment; clear only what they wrote.
 						$( "#nr-comment-text" ).val( "" );
 						resetReply();
@@ -744,6 +859,9 @@ jQuery(
 			$( "#nr-modal-cover, #nr-modal-facts, #nr-modal-history-list" ).empty();
 			$( "#nr-modal-description" ).addClass( "nr-loading" ).text( "Loading…" );
 			renderVoteState( taskId );
+			if (subscribeBox.length) {
+				resetSubscribe();
+			}
 
 			const modal = document.getElementById( "nr-modal" );
 			modal.getAnimations && modal.getAnimations().forEach( (a) => a.cancel() );
@@ -777,6 +895,11 @@ jQuery(
 					$( "#nr-modal-description" ).removeClass( "nr-loading" ).html( task.description );
 					showCounts( taskId, task );
 					renderDetails( task );
+
+					if (subscribeBox.length && task.subscribed !== undefined) {
+						setSubscribed( task.subscribed );
+						$( "#nr-subscribe-toggle" ).prop( "disabled", false );
+					}
 
 					// The server knows what this visitor voted, even after clearing site data.
 					// Skip while their own vote is still being saved: this answer may predate it.
@@ -860,6 +983,9 @@ jQuery(
 						showCounts( taskId, response.data );
 						setVoted( taskId, response.data.vote || type );
 						renderVoteState( taskId );
+						if ($( "#nr-modal-id" ).val() === taskId) {
+							offerSubscribe();
+						}
 					}
 				).fail(
 					function (xhr) {
