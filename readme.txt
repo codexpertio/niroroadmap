@@ -29,6 +29,7 @@ Everything is optional and off by default where it matters: comments, idea submi
 * **Voting:** Anyone can upvote or downvote an item, with no account needed. One vote per visitor per item, enforced on the server. Optionally require a login, let voters change their vote, hide the downvote button, or show downvote counts to administrators only.
 * **Comments:** Visitors discuss an item right in its popup, with threaded replies and a *Team* badge on staff replies. Comments are normal WordPress comments, so your moderation tools and spam plugins apply. Require a login, choose the order, and close comments automatically when an item is completed.
 * **Suggest an idea:** A *Suggest an idea* button opens a short form. While the visitor types a title, similar existing items are listed so duplicates are caught early. Ideas arrive as *Pending* items, are never public until you approve them, and can notify you by email. A one-click **Approve** action is added to the Items list.
+* **Status updates by email:** Visitors click *Notify me* in an item's popup and get an email when it moves to another status, and optionally when your team comments. Guests confirm their address first (double opt-in), every email has an unsubscribe link, and emails go out in the background in small batches.
 * **Search, sort and filter toolbar:** Visitors search the board and sort by most votes, newest, oldest or most commented. They can filter by tag and product too. The toolbar loads no extra script or styles on boards that don't use it.
 * **Board, List and Timeline views:** Show the roadmap as Kanban columns, a compact sortable table, or a timeline grouped by quarter, month or *Now / Next / Later*. A switcher lets visitors choose, and their choice is remembered and can be shared in the page address. Boards that don't use the extra views load no extra script or styles.
 * **Drag and drop:** Editors and administrators can drag items between columns and reorder them right on the public board.
@@ -38,7 +39,7 @@ Everything is optional and off by default where it matters: comments, idea submi
 * **Item details:** Give an item a target (a date or a quarter like *Q4 2026*), a release date and version, a link, a cover image (its Featured image), an effort size and private notes for your team. Pin an item to the top of its column, or hide its vote counts.
 * **Status history:** See who moved an item to which status and when, and optionally show visitors the path an item took.
 * **Shortcode and block:** Use the `[niroroadmap]` shortcode or the **Roadmap** block.
-* **Settings page:** Eight tabs (General, Voting, Comments, Submissions, Toolbar, Views, Appearance, Advanced) control everything without code.
+* **Settings page:** Nine tabs (General, Voting, Comments, Submissions, Notifications, Toolbar, Views, Appearance, Advanced) control everything without code.
 * **Appearance:** Light, dark or automatic color scheme, an accent color, the corner radius and your own custom CSS.
 * **Responsive:** On phones the columns scroll sideways with snapping and the toolbar collapses into a *Sort & filter* button. The list view can be the default on narrow screens.
 * **Accessible:** Cards can be opened with the keyboard, Esc closes the popup, and the animation is replaced by a plain fade for visitors who prefer reduced motion.
@@ -63,6 +64,7 @@ Find them under **NiroRoadmap → Settings**.
 * **Voting:** who can vote (everyone or logged-in users), whether voters may change their vote, and who sees downvote counts.
 * **Comments:** turn comments on, require login, choose the order, and close comments when an item is moved to *Completed*.
 * **Submissions:** turn the *Suggest an idea* button on, require login, ask for name and email (not asked, optional or required), pick the status new ideas start in, count the submitter's own upvote, and set the notification email.
+* **Notifications:** let visitors subscribe to an item's status changes, also email them when your team comments, and set the From name and address.
 * **Toolbar:** turn the toolbar on, pick the initial sort and which filters to offer (search, tag, product).
 * **Views:** the default view, whether visitors get the Board / List / Timeline switcher, opening boards as a list on narrow screens, how the timeline groups items, and how many items each Board column shows before "Load more".
 * **Appearance:** light, dark or auto color scheme, accent color, corner radius and custom CSS.
@@ -73,7 +75,8 @@ Find them under **NiroRoadmap → Settings**.
 * Ideas visitors suggest appear in **NiroRoadmap → All Items** as *Pending*, with a **Submitted by** column. Click **Approve** to publish one, or edit it first.
 * Each item has a **Roadmap details** box with its target (a date or a quarter like *Q4 2026*), release date, version, link, effort size (XS to XL), private team notes, and switches to hide its votes or pin it to the top of its column.
 * A **Status history** box on the item screen shows every status change, who made it and when.
-* The Items list has **Target** and **Votes** columns.
+* The Items list has **Target** and **Votes** columns, and a **Subscribers** column while subscriptions are on.
+* While subscriptions are on, administrators see a **Subscribers** box on the item screen, with each address, whether it is confirmed, a **Delete** link and an **Export CSV** button.
 
 = Shortcode =
 
@@ -108,6 +111,12 @@ Filters:
 * `niroroadmap_submission_verify`: return `false` or a `WP_Error` to reject an idea, for example to add a CAPTCHA.
 * `niroroadmap_submission_max_title`, `niroroadmap_submission_max_description`, `niroroadmap_submission_min_time`: limits for the suggestion form.
 * `niroroadmap_submission_notify_to`: change the recipient of the new-idea email.
+* `niroroadmap_subscribe_rate_limit`: change the rate limit of the subscribe form (default 10 per hour).
+* `niroroadmap_notification_delay`, `niroroadmap_notification_batch_size`: how long after a status change its emails go out (default 300 seconds, so a mistaken move can be undone first), and how many are sent per run (default 50).
+* `niroroadmap_notification_email`: change a subscriber email (`to`, `subject`, `html`, `text`, `headers`), or return `false` to not send it.
+* `niroroadmap_email_template`, `niroroadmap_notification_item_url`: the template file of a subscriber email, and the link to the roadmap in it.
+
+Subscriber emails are built from templates in `views/emails/` (`layout.php`, `confirm.php`, `status-change.php`, `team-comment.php`). Copy one to `niroroadmap/emails/` in your theme to change it; each renders both the HTML and the plain-text version (`$plain`).
 
 Actions:
 
@@ -115,7 +124,7 @@ Actions:
 * `niroroadmap_submission_created`: fires after an idea is submitted.
 * `niroroadmap_archive_urls_changed`: fires once after an update has moved stored links to the new archive addresses, with the old and new address bases.
 
-REST API (namespace `niroroadmap/v1`): `GET /tasks/{id}`, `POST /tasks/{id}/vote`, `GET` and `POST /tasks/{id}/comments`, `POST /tasks/submit` and `GET /tasks/search` are public and rate limited. Moving and ordering items and statuses (`/tasks/{id}/move`, `/tasks/order`, `/stages/order`) need an editor or administrator.
+REST API (namespace `niroroadmap/v1`): `GET /tasks/{id}`, `POST /tasks/{id}/vote`, `GET` and `POST /tasks/{id}/comments`, `POST /tasks/submit`, `GET /tasks/search` and `POST` and `DELETE /tasks/{id}/subscribe` are public and rate limited. Moving and ordering items and statuses (`/tasks/{id}/move`, `/tasks/order`, `/stages/order`) need an editor or administrator.
 
 The board's look can be changed by overriding these CSS custom properties on `.nr-kanban-columns` and `.nr-modal-overlay`: `--nr-bg`, `--nr-card`, `--nr-border`, `--nr-text`, `--nr-muted`, `--nr-accent`, `--nr-radius`.
 
@@ -141,6 +150,8 @@ The vote table stores only these hashes, the item, the vote type and the time. T
 When comments are turned on, a comment is a standard WordPress comment. WordPress stores the commenter's name, email address, IP address and browser user agent with it, the same as on any post, and your spam plugin may send these to its own service. The roadmap board never shows email addresses or IP addresses. It does show each commenter's avatar, which for people without a profile picture is a Gravatar image whose address contains a hash of their email; return false from the `niroroadmap_comment_show_avatars` filter to turn avatars off. A hidden form field and a per-IP rate limit (using a hash of the IP address, as for votes) help keep out spam. Comments are deleted with their item, and when you uninstall with "Delete all data" turned on.
 
 When visitors can suggest ideas, an idea is stored as a pending item, like any other. If you ask for a name and email, or the person is logged in, those are stored privately with the idea so you can follow up. They are shown only in the admin Items list, and never on the board or in the public API. The idea itself becomes public only when you publish it. A hidden form field, a minimum fill-in time and a per-IP rate limit (using a hash of the IP address, as for votes) help keep out spam, and a filter lets you add a CAPTCHA. If you turn on the email notification, the idea and the submitter's name and email are sent to the address you choose. Ideas, and the name and email stored with them, are deleted with the item, and when you uninstall with "Delete all data" turned on.
+
+When visitors can subscribe to an item, the plugin stores their email address, the item, a random token for the links in its emails, and when they subscribed and confirmed; for a logged-in user also their user ID. A guest must tick a consent box, and is only emailed about the item after clicking the link in a confirmation email; an address that is never confirmed is deleted after 7 days. Every email has links to unsubscribe from that item or from all items, which work without logging in. Addresses are shown only to administrators, on the item screen, and are never on the board or in the public API. A hidden form field and rate limits per IP address (using a hash of it, as for votes) and per email address help stop abuse. Subscriptions are included in **Tools → Export Personal Data** and **Tools → Erase Personal Data**, are deleted with their item, and when you uninstall with "Delete all data" turned on. Emails are sent by your site with `wp_mail()`, so they go through whatever mail service your site uses.
 
 Item details: the target is shown to visitors only if you turn that on in **Settings → General**. The release date, version, link and cover image are shown when filled in. The effort size and the internal notes are for your team only: they are never shown on the board or returned by the public API.
 
@@ -254,6 +265,10 @@ They are saved as *Pending* items. Open **NiroRoadmap → All Items**, look at t
 
 Yes, by default, at the site's admin address. Change the address, or turn it off, under **Settings → Submissions**. The `niroroadmap_submission_notify_to` filter can change the recipient from code.
 
+= Can visitors get an email when an item changes? =
+
+Yes. Turn on **Settings → Notifications → Let visitors subscribe to an item**. The item popup then shows a *Notify me* box, and offers it after a visitor votes or comments. Logged-in users subscribe with one click; guests enter their email, tick a consent box and confirm from an email. Subscribers get an email when the item moves to another status, a few minutes after the change, so moving it back by mistake sends nothing. Turn on **Also email subscribers when your team comments** to send replies from your team too.
+
 = Can I stop anonymous visitors from suggesting ideas? =
 
 Yes. Turn on **Settings → Submissions → Only logged-in users can suggest ideas**. You can also set **Ask visitors for their name and email** to *Don't ask*, *Ask, but optional* or *Ask, and require both*.
@@ -332,7 +347,7 @@ No. The Roadmap page is created once, and only if no page already shows the road
 
 = What happens to my data if I delete the plugin? =
 
-By default, nothing but a few internal options is removed: your roadmap items (with their votes and comments), statuses, products, tags, settings and the Roadmap page are kept. To remove everything, turn on **Settings → Advanced → Delete all data when the plugin is uninstalled** before you delete the plugin. The Roadmap page is always kept.
+By default, nothing but a few internal options is removed: your roadmap items (with their votes, comments and subscribers), statuses, products, tags, settings and the Roadmap page are kept. To remove everything, turn on **Settings → Advanced → Delete all data when the plugin is uninstalled** before you delete the plugin. The Roadmap page is always kept.
 
 == Screenshots ==
 
