@@ -178,8 +178,8 @@ class Notification {
 		return add_query_arg(
 			array(
 				'nr_subscription' => $action,
-				's'               => (int) $row->id,
-				't'               => $row->token,
+				'nr_id'           => (int) $row->id,
+				'nr_token'        => $row->token,
 			),
 			home_url( '/' )
 		);
