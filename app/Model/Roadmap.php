@@ -184,6 +184,7 @@ class Roadmap {
 			'show_tags'        => niroroadmap_get_setting( 'show_tags' ),
 			'show_downvote'    => niroroadmap_get_setting( 'show_downvote' ),
 			'comments_enabled' => Comment::enabled(),
+			'notify_enabled'   => Subscriber::enabled(),
 			'submissions_enabled' => Submission::enabled( $args['submissions'] ?? '' ),
 			// A board that shows one product files its ideas under that product.
 			'submission_product' => $product ? (int) $product : 0,
